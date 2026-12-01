@@ -1,0 +1,16 @@
+name: xlb-probe2
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dump nginx default
+        env:
+          PASS: ${{ secrets.XLB_SERVER_PASS }}
+        run: |
+          sudo apt-get install -y -qq sshpass >/dev/null 2>&1
+          SSHOPTS="-o StrictHostKeyChecking=no -o ConnectTimeout=20"
+          sshpass -p "$PASS" ssh $SSHOPTS root@47.96.157.244 'cat /etc/nginx/sites-enabled/default'
