@@ -1,8 +1,10 @@
 #!/bin/bash
 CONF=/etc/nginx/sites-enabled/default
 mkdir -p /var/www/xlb-px/assets
+# 清理之前误放在 sites-enabled 里的备份（会导致 nginx -t duplicate upstream）
+rm -f /etc/nginx/sites-enabled/default.bak_xlbpx_*
 if ! grep -q 'location /xlb_px/' "$CONF"; then
-  cp -f "$CONF" "$CONF.bak_xlbpx_$(date +%Y%m%d%H%M%S)"
+  cp -f "$CONF" /root/nginx_default.bak_xlbpx_$(date +%Y%m%d%H%M%S)
   python3 -c '
 p="/etc/nginx/sites-enabled/default"
 s=open(p).read()
@@ -12,7 +14,5 @@ if "location /xlb_px/" not in s:
     open(p,"w").write(s)
     print("NGINX_BLOCK_ADDED")
 '
-  nginx -t && systemctl reload nginx && echo NGINX_RELOADED
-else
-  echo NGINX_ALREADY_OK
 fi
+nginx -t && systemctl reload nginx && echo NGINX_RELOADED
