@@ -32,5 +32,8 @@ jobs:
       - name: Cleanup deploy artifacts
         run: |
           git config user.email ops@xlb.local && git config user.name xlb-ops
-          git rm -rq .deploy-px && git commit -qm "chore: cleanup xlb_px deploy artifacts" && git push -q
-          echo CLEANUP_DONE
+          git rm -rq .deploy-px && git commit -qm "chore: cleanup xlb_px deploy artifacts"
+          for i in 1 2 3 4 5; do
+            git pull --rebase --autostash -q && git push -q && echo CLEANUP_DONE && break
+            echo "push retry $i"; sleep 6
+          done
