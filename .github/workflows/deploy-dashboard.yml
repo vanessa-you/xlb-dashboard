@@ -22,7 +22,8 @@ jobs:
           sshpass -p "$PASS" ssh $SSHOPTS root@47.96.157.244 '
             echo "=== xlb-dashboard files ==="; ls -la /var/www/xlb-dashboard/ | head -10
             echo "=== index.html sha256 ==="; sha256sum /var/www/xlb-dashboard/index.html
-            echo "=== assets sha256 ==="; sha256sum /var/www/xlb-dashboard/assets/index-SYZ2JJgy.js /var/www/xlb-dashboard/assets/styles-CzrEaP9O.css
+            echo "=== assets sha256 (index.html 引用的主 js) ==="
+            for f in $(grep -oE 'assets/[A-Za-z0-9_-]+\.js' /var/www/xlb-dashboard/index.html | sort -u); do sha256sum "/var/www/xlb-dashboard/$f"; done
             echo DEPLOY_DASHBOARD_DONE
           '
       - name: Cleanup deploy artifacts
