@@ -1,5 +1,6 @@
 #!/bin/bash
 # 幂等：准备 /var/www/xlb-lx/ 目录并为 nginx 配置 /hxl_lx/ 静态别名
+# 插入点：与已生效的 location /xlb_px/ 同级（保证落在同一个 server 块内）
 set -e
 ROOT=/var/www/xlb-lx
 mkdir -p "$ROOT/assets"
@@ -24,14 +25,23 @@ else
   python3 - "$CONF" <<'PY'
 import sys
 conf = sys.argv[1]
-s = open(conf).read().rstrip()
-if not s.endswith('}'):
-    raise SystemExit('nginx 配置末尾不是 }，终止以免破坏结构')
-s = s[:-1].rstrip() + '\n\n    location /hxl_lx/ {\n        alias /var/www/xlb-lx/;\n        index index.html;\n    }\n}\n'
-open(conf + '.new', 'w').write(s)
+lines = open(conf).read().splitlines(True)
+i = next((k for k, l in enumerate(lines) if 'location /xlb_px/' in l), -1)
+if i < 0:
+    raise SystemExit('未找到 location /xlb_px/ 锚点，终止')
+indent = lines[i][:len(lines[i]) - len(lines[i].lstrip())]
+block = [
+    indent + 'location /hxl_lx/ {\n',
+    indent + '    alias /var/www/xlb-lx/;\n',
+    indent + '    index index.html;\n',
+    indent + '}\n',
+    '\n',
+]
+lines[i:i] = block
+open(conf + '.new', 'w').writelines(lines)
 PY
   mv "$CONF.new" "$CONF"
-  echo "nginx: 已插入 location /hxl_lx/"
+  echo "nginx: 已在 location /xlb_px/ 同级插入 location /hxl_lx/"
   if ! nginx -t; then
     echo "!! nginx -t 失败，回滚配置"
     cp -a "$BAK" "$CONF"
