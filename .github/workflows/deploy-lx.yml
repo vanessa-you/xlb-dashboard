@@ -1,0 +1,39 @@
+name: xlb-lx-deploy
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy /hxl_lx/ (nginx alias + files)
+        env:
+          PASS: ${{ secrets.XLB_SERVER_PASS }}
+        run: |
+          set -e
+          sudo apt-get install -y -qq sshpass >/dev/null 2>&1
+          SSHOPTS="-o StrictHostKeyChecking=no -o ConnectTimeout=20"
+          # 1) 上传并执行 nginx 配置脚本（幂等）
+          sshpass -p "$PASS" scp $SSHOPTS .deploy-lx/setup.sh root@47.96.157.244:/tmp/setup_xlblx.sh
+          sshpass -p "$PASS" ssh $SSHOPTS root@47.96.157.244 'bash /tmp/setup_xlblx.sh'
+          # 2) 上传页面文件
+          sshpass -p "$PASS" scp $SSHOPTS .deploy-lx/index.html root@47.96.157.244:/var/www/xlb-lx/index.html
+          sshpass -p "$PASS" scp $SSHOPTS .deploy-lx/assets/* root@47.96.157.244:/var/www/xlb-lx/assets/
+          # 3) 验证
+          sshpass -p "$PASS" ssh $SSHOPTS root@47.96.157.244 '
+            echo "=== xlb-lx files ==="; ls -la /var/www/xlb-lx/ | head -10
+            echo "=== nginx location ==="; grep -A2 "location /hxl_lx/" /etc/nginx/sites-enabled/default
+            echo "=== index.html sha256 ==="; sha256sum /var/www/xlb-lx/index.html
+            echo "=== assets sha256 ==="; for f in $(grep -oE "assets/[A-Za-z0-9_.-]+\.(js|css)" /var/www/xlb-lx/index.html | sort -u); do sha256sum "/var/www/xlb-lx/$f"; done
+            echo DEPLOY_LX_DONE
+          '
+      - name: Cleanup deploy artifacts
+        run: |
+          git config user.email ops@xlb.local && git config user.name xlb-ops
+          git rm -rq .deploy-lx && git commit -qm "chore: cleanup xlb-lx deploy artifacts"
+          for i in 1 2 3 4 5; do
+            git pull --rebase --autostash -q && git push -q && echo CLEANUP_DONE && break
+            echo "push retry $i"; sleep 6
+          done
