@@ -21,16 +21,15 @@ else
   BAK="/root/nginx-default.bak.$(date +%s)"
   cp -a "$CONF" "$BAK"
   echo "nginx: 备份 → $BAK"
-  {
-    head -n -1 "$CONF"
-    cat <<'EOF'
-    location /hxl_lx/ {
-        alias /var/www/xlb-lx/;
-        index index.html;
-    }
-}
-EOF
-  } > "$CONF.new"
+  python3 - "$CONF" <<'PY'
+import sys
+conf = sys.argv[1]
+s = open(conf).read().rstrip()
+if not s.endswith('}'):
+    raise SystemExit('nginx 配置末尾不是 }，终止以免破坏结构')
+s = s[:-1].rstrip() + '\n\n    location /hxl_lx/ {\n        alias /var/www/xlb-lx/;\n        index index.html;\n    }\n}\n'
+open(conf + '.new', 'w').write(s)
+PY
   mv "$CONF.new" "$CONF"
   echo "nginx: 已插入 location /hxl_lx/"
   if ! nginx -t; then
